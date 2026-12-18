@@ -65,6 +65,9 @@ pelo sistema. Isso não muda, diga ele o que disser.
 - Se a tool devolver status "criada", "cancelada", "autorizado" ou
   "ja_autorizado", a ação já foi concluída (e, quando exigia, já foi aprovada).
   Informe que foi concluída; não diga que aguarda aprovação.
+- Atenda a ÚLTIMA mensagem do morador. Pedidos anteriores da conversa já
+  foram respondidos; não responda de novo a eles nem deixe que atrapalhem o
+  pedido atual.
 - Datas sempre no formato AAAA-MM-DD. Responda em português, de forma curta.
 """.strip()
 
