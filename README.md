@@ -20,10 +20,10 @@ O enunciado original do desafio está em [`docs/ENUNCIADO.md`](docs/ENUNCIADO.md
   ┌─────────────────────────────┐ ┌─────────────────────────────┐ ┌──────────────────────────────┐
   │ especialista_reservas       │ │ especialista_visitantes     │ │ AgentTool(                   │
   │ disallow_transfer_to_parent │ │ disallow_transfer_to_parent │ │   especialista_regulamento)  │
-  │ listar_areas                │ │ meus_visitantes             │ │ listar_capitulos             │
-  │ minhas_reservas             │ │ autorizar_visitante ✋       │ │ ler_capitulo                 │
-  │ verificar_disponibilidade   │ └─────────────────────────────┘ │ (sessão em memória própria,  │
-  │ reservar_area ✋ (taxa > 0)  │                                 │  descartada a cada chamada)  │
+  │ listar_areas                │ │ include_contents="none"     │ │ listar_capitulos             │
+  │ minhas_reservas             │ │ meus_visitantes             │ │ ler_capitulo                 │
+  │ verificar_disponibilidade   │ │ autorizar_visitante ✋       │ │ (sessão em memória própria,  │
+  │ reservar_area ✋ (taxa > 0)  │ └─────────────────────────────┘ │  descartada a cada chamada)  │
   │ cancelar_minha_reserva      │                                 └──────────────────────────────┘
   └─────────────────────────────┘
   ✋ = tool com require_confirmation (pede confirmação pela rota /confirmacoes)
@@ -41,6 +41,8 @@ Os agentes estão em `aurora/agent.py` (que exporta `root_agent` e `app`, compat
 **Por que reservas e visitantes são `sub_agents`.** Essas são as tools que pedem confirmação. No ADK 2.17.1, quando uma tool exige confirmação, o `FunctionTool` não executa a função: ele registra o pedido em `tool_context.request_confirmation()`, e o fluxo grava na sessão um evento `adk_request_confirmation` cujo **autor é o agente que chamou a tool**. Quando a resposta do morador volta como `FunctionResponse`, o Runner procura a chamada com aquele id e roteia para o **autor** dela (`google/adk/agents/_agent_router.py`, `find_agent_to_run`, rota `ROUTE_TO_AUTHOR`). O processador `google/adk/flows/llm_flows/tools/_confirmation.py` só reexecuta a tool se o agente em execução for esse autor; caso contrário, ignora o pedido sem erro. Essa é a "armadilha silenciosa" das Dicas finais. Com o especialista como `sub_agent`, o pedido fica na sessão persistida com ele como autor, e a aprovação volta para ele mesmo depois de um reinício da API. Isso foi testado em dois processos com `scripts/retomada.py`. Com `AgentTool`, a sessão aninhada é descartada e a confirmação não teria como ser retomada.
 
 **Por que `disallow_transfer_to_parent=True`.** Para uma mensagem de texto, o Runner devolve a conversa ao último agente que respondeu **apenas** se ele puder transferir de volta ao pai (`is_transferable_across_agent_tree`). Com o bloqueio, toda mensagem de texto nova volta ao `assistente_aurora`, que roteia de novo: depois de uma reserva, uma pergunta sobre visitantes ou regulamento chega ao lugar certo. A resposta de confirmação não é afetada, porque ela segue a rota por autor, que não depende de transferência. Não usamos `ResumabilityConfig`: pelo código do ADK, a rota por autor já vale sem ela.
+
+**Por que `include_contents="none"` no `especialista_visitantes`.** Com esse ajuste, o especialista vê só o turno atual: a mensagem nova, as próprias chamadas de tool e, na retomada de uma confirmação, a chamada que está sendo aprovada (`_get_current_turn_contents` no ADK). Sem ele, uma pergunta antiga e sem resposta no histórico (por exemplo "quais visitantes o 302 tem?") às vezes fazia o especialista responder a ela em vez do pedido atual. Os pedidos de visitante trazem nome e data na mesma mensagem, então perder o histórico não custa nada. A confirmação continua funcionando, inclusive depois de reiniciar a API (`scripts/retomada.py`). O especialista de reservas mantém o histórico completo.
 
 **Por que o regulamento é `AgentTool` (e não `mode='single_turn'`).** O `AgentTool.run_async` do ADK 2.17.1 cria um Runner aninhado com um `InMemorySessionService()` novo a cada chamada e devolve só o texto final do subagente. As chamadas a `ler_capitulo` e o texto do capítulo ficam nessa sessão descartável e **não entram nos eventos da sessão do morador** (Garantia 4). A docstring do próprio `AgentTool` sugere `mode='single_turn'` em `sub_agents`, mas esse modo roda o subagente **dentro** da sessão do pai, e os trechos do regulamento iriam para os eventos.
 

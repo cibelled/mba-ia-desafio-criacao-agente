@@ -18,6 +18,8 @@ Topologia:
   considera "donos" da conversa e toda mensagem de texto nova volta ao
   principal, que roteia de novo. A resposta de uma confirmação continua indo ao
   especialista, porque essa rota é pelo autor da chamada, não pela transferência.
+- O especialista de visitantes usa include_contents="none": vê só o turno
+  atual, então um pedido antigo sem resposta não atrapalha o pedido novo.
 - O regulamento é AgentTool: o subagente roda numa sessão em memória
   descartável e só o texto final volta como resposta da tool (Garantia 4).
 """
@@ -126,6 +128,10 @@ Como trabalhar:
     tools=TOOLS_VISITANTES,
     generate_content_config=_CONFIG_GERACAO,
     disallow_transfer_to_parent=True,
+    # Só o turno atual (mensagem nova, as próprias tool calls e, na retomada, a
+    # chamada sendo aprovada): pedidos antigos da conversa não confundem o
+    # especialista. Nome e data do visitante vêm no mesmo pedido.
+    include_contents="none",
 )
 
 especialista_regulamento = LlmAgent(
